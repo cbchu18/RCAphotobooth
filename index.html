@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Photo Booth">
+<meta name="theme-color" content="#0d2447">
+<title>Fun Friday Photo Booth</title>
+<style>
+:root{--navy:#0d2447;--blue:#1f4fa8;--corn:#6495ed;--light:#cfe2fb;--white:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--navy);color:var(--white);
+  font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;
+  padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));
+  background:radial-gradient(120% 80% at 50% 0%,#1f4fa8 0%,#12315c 55%,#0d2447 100%)}
+header{width:100%;max-width:1100px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{line-height:1.1}
+.brand b{font-size:clamp(22px,3.6vw,38px)}
+.brand span{display:block;font-size:clamp(13px,1.8vw,18px);color:var(--light);margin-top:2px}
+.lang{display:flex;border:2px solid var(--corn);border-radius:12px;overflow:hidden}
+.lang button{background:transparent;color:var(--light);border:0;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}
+.lang button.on{background:var(--corn);color:var(--navy)}
+main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#frame{position:relative;aspect-ratio:4/3;background:#000;border-radius:20px;overflow:hidden;
+  border:6px solid var(--white);box-shadow:0 10px 40px rgba(0,0,0,.45);
+  width:min(94vw,calc((100vh - 250px) * 4 / 3));max-width:1000px}
+#frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame.mirror video{transform:scaleX(-1)}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(100px,26vw,300px);font-weight:800;color:#fff;text-shadow:0 6px 30px rgba(13,36,71,.8);pointer-events:none}
+#count.small{font-size:clamp(34px,7vw,80px);text-align:center;padding:0 20px}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s ease-out}
+#flash.on{opacity:1;transition:none}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;
+  padding:24px;background:rgba(13,36,71,.94);font-size:clamp(16px,2.4vw,22px);line-height:1.45}
+#strip{display:none;max-height:calc(100vh - 200px);max-width:94vw;border-radius:8px;
+  box-shadow:0 10px 40px rgba(0,0,0,.45);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+#dots{display:flex;gap:10px;height:14px}
+#dots i{width:14px;height:14px;border-radius:50%;background:rgba(207,226,251,.3)}
+#dots i.on{background:var(--corn)}
+#dots i.done{background:var(--white)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;width:100%}
+button.big{font:inherit;font-weight:800;font-size:clamp(20px,3vw,30px);padding:16px 44px;border:0;border-radius:16px;
+  background:var(--corn);color:var(--navy);cursor:pointer;min-width:200px}
+button.big:active{transform:scale(.97)}
+button.big.alt{background:transparent;color:var(--light);border:2px solid var(--corn)}
+.opt{display:flex;align-items:center;gap:8px;color:var(--light);font-size:16px}
+select{font:inherit;font-size:16px;color:var(--navy);background:var(--light);border:0;border-radius:10px;padding:10px 12px;max-width:260px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--corn)}
+.hint{color:var(--light);font-size:15px;text-align:center;width:100%}
+.hide{display:none !important}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b>Fun Friday 2026</b><span>Richard's Career Academy</span></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="l-en" class="on" type="button">English</button>
+      <button id="l-es" type="button">Español</button>
+    </div>
+  </header>
+  <main>
+    <div id="frame" class="mirror">
+      <video id="v" autoplay playsinline muted></video>
+      <div id="count"></div>
+      <div id="flash"></div>
+      <div id="msg"></div>
+    </div>
+    <img id="strip" alt="Photo strip">
+    <div id="dots"><i></i><i></i><i></i></div>
+
+    <div id="c-idle" class="controls">
+      <button id="start" class="big" type="button" data-i18n="start">Start</button>
+      <label class="opt"><span data-i18n="camera">Camera</span> <select id="cams"></select></label>
+      <label class="opt"><input type="checkbox" id="mirror" checked><span data-i18n="mirror">Mirror</span></label>
+    </div>
+
+    <div id="c-review" class="controls hide">
+      <button id="save" class="big" type="button" data-i18n="save">Save / Share</button>
+      <button id="retake" class="big alt" type="button" data-i18n="retake">Retake</button>
+      <button id="done" class="big alt" type="button" data-i18n="done">Next guest</button>
+      <div class="hint" data-i18n="hint"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var T={
+    en:{start:"Start",camera:"Camera",mirror:"Mirror",save:"Save / Share",retake:"Retake",done:"Next guest",
+        ready:"Get ready!",hint:"Tip: touch and hold the strip to save it to Photos.",
+        shot:"Photo {n} of 3",building:"Making your strip…",
+        errNone:"No camera found. Check the USB cable and that the camera is set to USB (UVC/UAC) streaming, then tap Try again.",
+        errPerm:"Camera access is blocked. In Settings > Apps > Safari > Camera choose Ask or Allow, then tap Try again.",
+        retry:"Try again",unsupported:"The camera can't be used here. Open this page directly in Safari at a secure (https) address."},
+    es:{start:"Empezar",camera:"Cámara",mirror:"Espejo",save:"Guardar / Compartir",retake:"Repetir",done:"Siguiente",
+        ready:"¡Prepárate!",hint:"Consejo: mantén presionada la tira para guardarla en Fotos.",
+        shot:"Foto {n} de 3",building:"Preparando tu tira…",
+        errNone:"No se encontró cámara. Revisa el cable USB y que la cámara esté en transmisión USB (UVC/UAC), y toca Intentar de nuevo.",
+        errPerm:"El acceso a la cámara está bloqueado. En Ajustes > Apps > Safari > Cámara elige Preguntar o Permitir, y toca Intentar de nuevo.",
+        retry:"Intentar de nuevo",unsupported:"No se puede usar la cámara aquí. Abre esta página directamente en Safari con una dirección segura (https)."}
+  };
+  var lang='en';
+  try{var sl=localStorage.getItem('ff_lang');if(sl==='es'||sl==='en')lang=sl;}catch(e){}
+
+  var $=function(id){return document.getElementById(id);};
+  var v=$('v'),frame=$('frame'),count=$('count'),flash=$('flash'),msg=$('msg'),
+      strip=$('strip'),dots=$('dots').children,cams=$('cams'),
+      cIdle=$('c-idle'),cReview=$('c-review');
+  var stream=null,busy=false,shots=[],stripBlob=null,stripURL=null;
+
+  function tr(k,n){var s=T[lang][k]||k;return n!=null?s.replace('{n}',n):s;}
+  function applyLang(){
+    document.documentElement.lang=lang;
+    document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=tr(el.getAttribute('data-i18n'));});
+    $('l-en').className=lang==='en'?'on':'';
+    $('l-es').className=lang==='es'?'on':'';
+  }
+  function setLang(l){lang=l;try{localStorage.setItem('ff_lang',l);}catch(e){}applyLang();}
+  $('l-en').onclick=function(){setLang('en');};
+  $('l-es').onclick=function(){setLang('es');};
+
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function setDots(done,active){for(var i=0;i<3;i++){dots[i].className=i<done?'done':(i===active?'on':'');}}
+
+  function showError(key){
+    msg.style.display='flex';msg.innerHTML='';
+    var p=document.createElement('div');
+    var t=document.createElement('div');t.style.marginBottom='16px';t.textContent=tr(key);
+    var b=document.createElement('button');b.className='big';b.type='button';b.textContent=tr('retry');
+    b.onclick=function(){initCameras();};
+    p.appendChild(t);p.appendChild(b);msg.appendChild(p);
+  }
+  function stopStream(){if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}}
+
+  function startStream(id){
+    stopStream();
+    var vc={width:{ideal:1920},height:{ideal:1080}};
+    if(id)vc.deviceId={exact:id};
+    return navigator.mediaDevices.getUserMedia({video:vc,audio:false}).then(function(s){
+      stream=s;v.srcObject=s;msg.style.display='none';
+      try{if(id)localStorage.setItem('ff_cam',id);}catch(e){}
+      return v.play().catch(function(){});
+    });
+  }
+
+  function initCameras(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){showError('unsupported');return;}
+    navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
+      s.getTracks().forEach(function(t){t.stop();});
+      return navigator.mediaDevices.enumerateDevices();
+    }).then(function(devs){
+      var list=devs.filter(function(d){return d.kind==='videoinput';});
+      if(!list.length){showError('errNone');return;}
+      cams.innerHTML='';
+      list.forEach(function(d,i){
+        var o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Camera '+(i+1));cams.appendChild(o);
+      });
+      var pick=null,saved=null;
+      try{saved=localStorage.getItem('ff_cam');}catch(e){}
+      list.forEach(function(d){if(!pick&&/canon|eos|r50/i.test(d.label||''))pick=d.deviceId;});
+      if(!pick&&saved&&list.some(function(d){return d.deviceId===saved;}))pick=saved;
+      if(!pick)pick=list[0].deviceId;
+      cams.value=pick;
+      return startStream(pick);
+    }).catch(function(e){
+      showError(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'errPerm':'errNone');
+    });
+  }
+  cams.onchange=function(){startStream(cams.value).catch(function(){showError('errNone');});};
+  $('mirror').onchange=function(){frame.classList.toggle('mirror',$('mirror').checked);};
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener){
+    navigator.mediaDevices.addEventListener('devicechange',function(){
+      if(!busy&&strip.style.display!=='block')initCameras();
+    });
+  }
+
+  /* ---- capture ---- */
+  var PW=1140,PH=855;
+  function grab(){
+    var c=document.createElement('canvas');c.width=PW;c.height=PH;
+    var x=c.getContext('2d'),vw=v.videoWidth||1920,vh=v.videoHeight||1080,r=4/3,sw=vw,sh=vh;
+    if(vw/vh>r){sw=vh*r;}else{sh=vw/r;}
+    var sx=(vw-sw)/2,sy=(vh-sh)/2;
+    if($('mirror').checked){x.translate(PW,0);x.scale(-1,1);}
+    x.drawImage(v,sx,sy,sw,sh,0,0,PW,PH);
+    return c;
+  }
+
+  async function runSession(){
+    if(busy||!stream)return;
+    busy=true;shots=[];
+    cIdle.classList.add('hide');
+    setDots(0,0);
+    for(var n=1;n<=3;n++){
+      setDots(n-1,n-1);
+      count.className='small';count.textContent=n===1?tr('ready'):tr('shot',n);
+      await sleep(n===1?1600:1300);
+      count.className='';
+      for(var k=3;k>=1;k--){count.textContent=k;await sleep(1000);}
+      count.textContent='';
+      flash.classList.add('on');
+      shots.push(grab());
+      await sleep(80);
+      flash.classList.remove('on');
+      setDots(n,-1);
+      await sleep(900);
+    }
+    count.className='small';count.textContent=tr('building');
+    await sleep(60);
+    await buildStrip();
+    count.textContent='';
+    busy=false;
+    showReview();
+  }
+
+  /* ---- strip (vertical, 3 photos, footer text) ---- */
+  var S=1.5,W=840*S,M=40*S,GAP=30*S,FOOT=230*S,IW=W-2*M,IH=IW*3/4;
+  function buildStrip(){
+    var H=M+3*IH+2*GAP+M+FOOT;
+    var c=document.createElement('canvas');c.width=Math.round(W);c.height=Math.round(H);
+    var x=c.getContext('2d');
+    var g=x.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#6495ed');g.addColorStop(.55,'#1f4fa8');g.addColorStop(1,'#12315c');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    for(var i=0;i<3;i++){
+      var y=M+i*(IH+GAP),b=8*S;
+      x.fillStyle='#fff';x.fillRect(M-b,y-b,IW+2*b,IH+2*b);
+      x.drawImage(shots[i],M,y,IW,IH);
+    }
+    var fy=M+3*IH+2*GAP+M;
+    x.textAlign='center';x.fillStyle='#fff';
+    x.font='800 '+(86*S)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
+    x.fillText('Fun Friday 2026',W/2,fy+95*S);
+    x.fillStyle='#cfe2fb';
+    x.font='600 '+(42*S)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
+    x.fillText("Richard's Career Academy",W/2,fy+160*S);
+    return new Promise(function(res){
+      c.toBlob(function(b){
+        stripBlob=b;
+        if(stripURL)URL.revokeObjectURL(stripURL);
+        stripURL=URL.createObjectURL(b);
+        strip.src=stripURL;res();
+      },'image/jpeg',0.92);
+    });
+  }
+
+  function showReview(){
+    frame.style.display='none';strip.style.display='block';
+    cReview.classList.remove('hide');setDots(3,-1);
+  }
+  function backToBooth(){
+    strip.style.display='none';frame.style.display='';
+    cReview.classList.add('hide');cIdle.classList.remove('hide');
+    setDots(0,-1);shots=[];
+  }
+
+  async function saveStrip(){
+    if(!stripBlob)return;
+    var name='fun-friday-'+Date.now()+'.jpg',file=null;
+    try{file=new File([stripBlob],name,{type:'image/jpeg'});}catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file]});return;}catch(e){if(e&&e.name==='AbortError')return;}
+    }
+    var a=document.createElement('a');a.href=stripURL;a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+  }
+
+  $('start').onclick=runSession;
+  $('save').onclick=saveStrip;
+  $('retake').onclick=function(){backToBooth();runSession();};
+  $('done').onclick=backToBooth;
+
+  window.addEventListener('pagehide',stopStream);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'&&!busy&&strip.style.display!=='block'&&(!stream||!stream.active))initCameras();
+  });
+
+  applyLang();setDots(0,-1);initCameras();
+})();
+</script>
+</body>
+</html>
